@@ -7,9 +7,10 @@
 # <swiftbar.hideSwiftBar>true</swiftbar.hideSwiftBar>
 #
 # Fetches usage from the same (undocumented) endpoint Claude Code's /usage uses,
-# with Claude Code's own login token from the keychain. It never refreshes the
-# token itself (that would rotate Claude Code's login); when the token has
-# expired it falls back to the cache that ~/.claude/statusline-command.sh writes.
+# with Claude Code's own login token from the keychain, or else Claude Desktop's.
+# It never refreshes either token itself (that would rotate the app's login);
+# when neither works it falls back to the cache that
+# ~/.claude/statusline-command.sh writes.
 
 export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.swiftly/bin:$PATH"
 api_cache="$HOME/.claude/usage-api-cache.json"
@@ -18,22 +19,57 @@ now=$(date +%s)
 note=""
 
 # --- Fetch -------------------------------------------------------------------
+# fetch_usage <token>: on success writes the API cache and returns 0.
+fetch_usage() {
+  local resp code body
+  # Header via stdin so the token never shows up in the process list.
+  resp=$(printf 'Authorization: Bearer %s\n' "$1" |
+    curl -s -m 10 -w '\n%{http_code}' https://api.anthropic.com/api/oauth/usage \
+      -H @- -H "anthropic-beta: oauth-2025-04-20")
+  code=${resp##*$'\n'}; body=${resp%$'\n'*}
+  if [ "$code" = 200 ] && printf '%s' "$body" | jq -e '.five_hour' >/dev/null 2>&1; then
+    printf '%s' "$body" | jq -c --argjson now "$now" '{updated: $now, source: "api", data: .}' \
+      > "$api_cache.$$" && mv -f "$api_cache.$$" "$api_cache"
+    return 0
+  fi
+  fetch_code=${code:-none}; return 1
+}
+
+# Claude Desktop keeps its own OAuth tokens in config.json ("oauth:tokenCacheV2"),
+# encrypted with Electron safeStorage: "v10" + AES-128-CBC, key = PBKDF2-SHA1 of
+# the "Claude Safe Storage" keychain password (salt "saltysalt", 1003 rounds),
+# IV of 16 spaces. Prints the longest-lived unexpired token with profile scope.
+desktop_token() {
+  local cfg="$HOME/Library/Application Support/Claude/config.json" pw key
+  [ -f "$cfg" ] || return 1
+  pw=$(security find-generic-password -s "Claude Safe Storage" -w 2>/dev/null) || return 1
+  key=$(openssl kdf -keylen 16 -kdfopt digest:SHA1 -kdfopt pass:"$pw" -kdfopt salt:saltysalt \
+        -kdfopt iter:1003 PBKDF2 2>/dev/null | tr -d ':') || return 1
+  jq -r '."oauth:tokenCacheV2" // empty' "$cfg" | base64 -d 2>/dev/null | tail -c +4 |
+    openssl enc -d -aes-128-cbc -K "$key" -iv 20202020202020202020202020202020 2>/dev/null |
+    jq -r --argjson n "$(( now * 1000 ))" '[to_entries[] | select(.key | test("user:profile"))
+      | .value | select(.expiresAt > $n)] | max_by(.expiresAt).token // empty' 2>/dev/null
+}
+
 creds=$(security find-generic-password -s "Claude Code-credentials" -w 2>/dev/null)
 token=$(printf '%s' "$creds" | jq -r '.claudeAiOauth.accessToken // empty' 2>/dev/null)
 exp_ms=$(printf '%s' "$creds" | jq -r '.claudeAiOauth.expiresAt // 0' 2>/dev/null)
 if [ -z "$token" ]; then
   note="No Claude Code login found in keychain"
 elif [ $(( exp_ms / 1000 )) -le "$now" ]; then
-  note="Login token expired, start Claude Code to renew it"
+  note="Claude Code login token expired"
+elif fetch_usage "$token"; then
+  note=""
 else
-  resp=$(curl -s -m 10 -w '\n%{http_code}' https://api.anthropic.com/api/oauth/usage \
-    -H "Authorization: Bearer $token" -H "anthropic-beta: oauth-2025-04-20")
-  code=${resp##*$'\n'}; body=${resp%$'\n'*}
-  if [ "$code" = 200 ] && printf '%s' "$body" | jq -e '.five_hour' >/dev/null 2>&1; then
-    printf '%s' "$body" | jq -c --argjson now "$now" '{updated: $now, source: "api", data: .}' \
-      > "$api_cache.$$" && mv -f "$api_cache.$$" "$api_cache"
-  else
-    note="Usage request failed (HTTP ${code:-none})"
+  note="Usage request failed (HTTP $fetch_code)"
+fi
+# Fall back to Claude Desktop's login (never refreshed here either).
+if [ -n "$note" ]; then
+  dtoken=$(desktop_token)
+  if [ -n "$dtoken" ] && fetch_usage "$dtoken"; then
+    note=""
+  elif [ -n "$dtoken" ]; then
+    note="$note; Desktop request failed (HTTP $fetch_code)"
   fi
 fi
 
