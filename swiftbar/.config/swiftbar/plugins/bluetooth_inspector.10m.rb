@@ -7,6 +7,7 @@
 # <xbar.image>https://raw.githubusercontent.com/RyanScottLewis/bitbar-bluetooth_inspector/master/bitbar-bluetooth_inspector.png</xbar.image>
 # <xbar.dependencies>ruby</xbar.dependencies>
 # <xbar.abouturl>https://github.com/RyanScottLewis/bitbar-bluetooth_inspector</xbar.abouturl>
+# <swiftbar.runInBash>false</swiftbar.runInBash>
 
 # NOTE: Configuration is at the BOTTOM of this file!
 

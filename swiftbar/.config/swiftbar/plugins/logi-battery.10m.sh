@@ -1,6 +1,7 @@
 #!/bin/bash
 # <swiftbar.title>Mouse battery</swiftbar.title>
 # <swiftbar.desc>Logitech Lightspeed mouse battery (HID++).</swiftbar.desc>
+# <swiftbar.runInBash>false</swiftbar.runInBash>
 # Logic lives in ../lib/battery_menu.py; uv installs its Python dependencies.
 export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
 lib="$HOME/.config/swiftbar/lib"

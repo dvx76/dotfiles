@@ -5,6 +5,7 @@
 # <swiftbar.hideLastUpdated>true</swiftbar.hideLastUpdated>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <swiftbar.hideSwiftBar>true</swiftbar.hideSwiftBar>
+# <swiftbar.runInBash>false</swiftbar.runInBash>
 #
 # Fetches usage from the same (undocumented) endpoint Claude Code's /usage uses,
 # with Claude Code's own login token from the keychain, or else Claude Desktop's.

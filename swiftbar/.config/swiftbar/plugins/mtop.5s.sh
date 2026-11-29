@@ -7,6 +7,7 @@
 # <xbar.desc>CPU usage bar graph</xbar.desc>
 # <xbar.image>https://raw.github.com/ganeshv/mtop/master/screenshots/mtop2.png</xbar.image>
 # <xbar.about>https://github.com/ganeshv/mtop</xbar.about>
+# <swiftbar.runInBash>false</swiftbar.runInBash>
 
 # CPU utilization bar graph is rendered onto a 25x16 BMP file created from
 # scratch with no external dependencies. The dropdown contains current usage,
