@@ -35,6 +35,13 @@ walk() {
 
 repos=$(walk "$root" | sort -f)
 
+# --list: just print the repos (paths relative to $root). Used by the native
+# picker in projects.lua.
+if [[ ${1-} == --list ]]; then
+  printf '%s\n' "$repos"
+  exit 0
+fi
+
 project=$(
   fzf --prompt='project> ' --height=100% --layout=reverse --border=none \
     --preview "ls -A '$root'/{} | head -50" --preview-window=right,50% \
